@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Orimetrics public SDK API",
-    "version": "1.0.59",
+    "version": "1.0.64",
     "description": "Explicitly selected public operations from the versioned Engine contract. No deployment URL or ERP session credentials are included."
   },
   "paths": {
@@ -4582,7 +4582,7 @@
           }
         }
       },
-      "GetOOrganizationVehiclesVehicleSlugListingResponse200HistoryItemContentSpecifications": {
+      "GetOOrganizationVehiclesVehicleSlugListingResponse200PublishedVariant2ContentSpecifications": {
         "type": "object",
         "required": [],
         "properties": {},
@@ -4864,7 +4864,7 @@
             "type": "string"
           },
           "specifications": {
-            "$ref": "#/components/schemas/GetOOrganizationVehiclesVehicleSlugListingResponse200HistoryItemContentSpecifications"
+            "$ref": "#/components/schemas/GetOOrganizationVehiclesVehicleSlugListingResponse200PublishedVariant2ContentSpecifications"
           },
           "availability": {
             "anyOf": [

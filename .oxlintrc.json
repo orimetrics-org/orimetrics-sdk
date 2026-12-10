@@ -85,8 +85,8 @@
                 "message": "Features must not import the SDK composition entry point."
               },
               {
-                "regex": "^@features/[^/]+/(?!index\\.[^/]+$)",
-                "message": "Use another feature through its explicit index.<feature> entry point."
+                "message": "Use another feature through its explicit index.<feature> entry point.",
+                "group": ["@features/*/*", "!@features/*/index.*", "@features/*/*/**"]
               }
             ]
           }
@@ -109,8 +109,8 @@
                 "message": "The core SDK uses browser APIs and stays framework-independent."
               },
               {
-                "regex": "^@features/[^/]+/(?!index\\.[^/]+$)",
-                "message": "Client composition uses explicit feature entry points."
+                "message": "Client composition uses explicit feature entry points.",
+                "group": ["@features/*/*", "!@features/*/index.*", "@features/*/*/**"]
               }
             ]
           }
@@ -137,8 +137,14 @@
                 "message": "Features must not import the SDK composition entry point."
               },
               {
-                "regex": "^@features/(?!organization/)[^/]+/(?!index\\.[^/]+$)",
-                "message": "Use another feature through its explicit index.<feature> entry point."
+                "message": "Use another feature through its explicit index.<feature> entry point.",
+                "group": [
+                  "@features/*/*",
+                  "!@features/*/index.*",
+                  "@features/*/*/**",
+                  "!@features/organization/*",
+                  "!@features/organization/**"
+                ]
               }
             ]
           }
@@ -165,8 +171,14 @@
                 "message": "Features must not import the SDK composition entry point."
               },
               {
-                "regex": "^@features/(?!vehicles/)[^/]+/(?!index\\.[^/]+$)",
-                "message": "Use another feature through its explicit index.<feature> entry point."
+                "message": "Use another feature through its explicit index.<feature> entry point.",
+                "group": [
+                  "@features/*/*",
+                  "!@features/*/index.*",
+                  "@features/*/*/**",
+                  "!@features/vehicles/*",
+                  "!@features/vehicles/**"
+                ]
               }
             ]
           }
@@ -193,8 +205,14 @@
                 "message": "Features must not import the SDK composition entry point."
               },
               {
-                "regex": "^@features/(?!inquiries/)[^/]+/(?!index\\.[^/]+$)",
-                "message": "Use another feature through its explicit index.<feature> entry point."
+                "message": "Use another feature through its explicit index.<feature> entry point.",
+                "group": [
+                  "@features/*/*",
+                  "!@features/*/index.*",
+                  "@features/*/*/**",
+                  "!@features/inquiries/*",
+                  "!@features/inquiries/**"
+                ]
               }
             ]
           }
@@ -221,8 +239,14 @@
                 "message": "Features must not import the SDK composition entry point."
               },
               {
-                "regex": "^@features/(?!appraisals/)[^/]+/(?!index\\.[^/]+$)",
-                "message": "Use another feature through its explicit index.<feature> entry point."
+                "message": "Use another feature through its explicit index.<feature> entry point.",
+                "group": [
+                  "@features/*/*",
+                  "!@features/*/index.*",
+                  "@features/*/*/**",
+                  "!@features/appraisals/*",
+                  "!@features/appraisals/**"
+                ]
               }
             ]
           }

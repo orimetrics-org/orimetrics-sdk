@@ -10,6 +10,7 @@ import { projectPublicContract } from "@contracts/projection";
 import { objectValue, stringValue } from "@contracts/values";
 
 import openapiTS from "openapi-typescript";
+import ts from "typescript";
 
 export interface SourceIdentity {
   readonly packageName: string;
@@ -95,8 +96,10 @@ const toolVersion = async (root: string, name: string): Promise<string> => {
   const dependencies = objectValue(packageMetadata.devDependencies, "development dependencies");
   const installed = await readObject(join(root, "node_modules", name, "package.json"));
   const version = stringValue(installed.version, `${name} version`);
+  const packageName = stringValue(installed.name, `${name} package name`);
+  const expected = packageName === name ? version : `npm:${packageName}@${version}`;
 
-  if (dependencies[name] !== version) {
+  if (dependencies[name] !== expected) {
     throw new Error(
       `${name} must be installed at its exact package.json version. Run bun install --frozen-lockfile.`,
     );
@@ -133,7 +136,8 @@ export const createArtifacts = async (
         generators: {
           "openapi-typescript": await toolVersion(root, "openapi-typescript"),
           oxfmt: await toolVersion(root, "oxfmt"),
-          typescript: await toolVersion(root, "typescript"),
+          "@typescript/typescript6": await toolVersion(root, "typescript"),
+          typescript: ts.version,
         },
         sha256: { "openapi.json": sha256(openapi), "schema.ts": sha256(types) },
       },

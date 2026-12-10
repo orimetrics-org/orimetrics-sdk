@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PUBLIC_OPERATIONS } from "@contracts/policy";
+import { assertPublicOperationCoverage } from "@contracts/coverage";
 import { objectValue } from "@contracts/values";
 
 import * as a from "@contracts/artifacts";
@@ -85,6 +86,7 @@ const main = async (): Promise<void> => {
 
   if (command === "update" && sourcePath) {
     const { document, source } = await a.loadSource(resolve(sourcePath));
+    assertPublicOperationCoverage(document);
     const artifacts = await a.createArtifacts(ROOT, document, source);
 
     await writeArtifacts(artifacts);
@@ -108,6 +110,7 @@ const main = async (): Promise<void> => {
 
   if (sourcePath) {
     const { document, source } = await a.loadSource(resolve(sourcePath));
+    assertPublicOperationCoverage(document);
 
     await compareArtifacts(
       await a.createArtifacts(ROOT, document, source),

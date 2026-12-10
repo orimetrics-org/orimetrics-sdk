@@ -66,6 +66,7 @@ test("ships only the declared distribution and package documentation", async () 
   const files = await readdir(installedPackage);
 
   expect(files.filter((file) => file !== ".bun-tag").sort()).toEqual([
+    "README.es.md",
     "README.md",
     "dist",
     "package.json",

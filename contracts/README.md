@@ -2,7 +2,7 @@
 
 This directory pins the SDK's public transport contract independently of Engine deployment and SDK
 versions. `openapi.json` contains 12 explicitly selected operations and their 41 reachable schemas,
-initially imported from `@orimetrics/api-contract` **1.0.59**. It contains no session security schemes,
+pinned from `@orimetrics/api-contract` **1.0.64**. It contains no session security schemes,
 backend types, deployment URLs, or unselected endpoints. The snapshot remains development input;
 transport types are internal and are not re-exported from the SDK root.
 
@@ -41,17 +41,31 @@ references or external references. The current projection supports local named s
 including cycles. Other OpenAPI reference categories and discriminator mappings need explicit support
 before import; they are never silently fetched or discarded.
 
+`contracts:update --source ...` and `contracts:check --source ...` also require the policy to cover
+every HTTP operation under Engine's `/public/` prefix. A new method on an existing path or a new
+public path fails with an explicit coverage error before import writes any files. Health and ERP
+authentication routes are outside the public website SDK scope even when they accept anonymous calls.
+The SDK surface test verifies that its operations and image URL helpers cover the full pinned policy.
+
 Projection keeps operation payloads, responses and parameters unchanged, including required headers.
 It removes upstream operation `externalDocs` links and replaces their generic description because
 those refer to full-backend guides not shipped here. Root metadata is intentionally reconstructed;
 only reachable schemas are retained. Shared backend response helpers may list statuses broader than
 an individual handler actually returns. Structural types do not encode all runtime limits/refinements.
 
-Generation uses exact versions of `openapi-typescript`, TypeScript and Oxfmt. TypeScript **5.9.3** is
-pinned because the generator requires the JavaScript compiler API; the previously installed TypeScript
-7.0.2 package does not expose that API. The additional `@types/js-yaml` and `json-schema-to-ts`
-development dependencies resolve the generator's upstream declaration dependencies without disabling
-library type checking. None of these packages becomes a consumer runtime dependency.
+Generation uses exact versions of `openapi-typescript`, Oxfmt and the
+`typescript` → `npm:@typescript/typescript6@6.0.2` compatibility alias. The generator still requires the
+JavaScript compiler API, which TypeScript 7 cannot provide. The compatibility package delegates to
+TypeScript 6; `bun.lock` pins that implementation, and the manifest records both the compatibility
+package version and the actual compiler API version used to print the generated types.
+
+Type checking uses TypeScript **7.0.2** through the separate
+`@typescript/native` → `npm:typescript@7.0.2` alias and its `tsc` executable. This follows
+[Microsoft's side-by-side setup](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6-0)
+and keeps compiler binaries distinct (`tsc` and `tsc6`). When updating dependencies, preserve the alias
+targets, regenerate the contract manifest, and run all checks. The additional `@types/js-yaml` and
+`json-schema-to-ts` development dependencies resolve the generator's upstream declaration dependencies
+without disabling library type checking. None of these packages becomes a consumer runtime dependency.
 
 Generated output is `src/shared/api/generated/schema.ts`. Do not edit it or the snapshot manually.
 `contracts:generate` can repair generated-type drift, but refuses a changed snapshot/policy; use
@@ -96,6 +110,25 @@ interest-request and public-appraisal feature guides. Review the matching guides
 especially for changes to retry semantics, publication rules, permissions and deployment limits.
 
 ## Review and verification
+
+The 1.0.64 alignment review verified Engine's generated contract against its current source and
+checked all 12 public operations against the SDK:
+
+- Organization and dealership profiles and logos: `organization.getProfile`, `organization.logoUrl`,
+  `dealerships.getProfile`, `dealerships.logoUrl` (four GET operations).
+- Vehicle discovery, detail and images: `vehicles.list`, `vehicles.get`, `vehicles.photoUrl`
+  (three GET operations, including the required image variant).
+- Inquiry form and submission: `inquiries.getForm`, `inquiries.submit` (GET and POST).
+- Appraisal form, submission and photo completion: `appraisals.getForm`, `appraisals.submit`,
+  `appraisals.completePhoto` (GET and two POST operations). `appraisals.uploadPhoto` sends the raw
+  Blob to the returned storage URL; it is not an additional Engine endpoint.
+
+The update from 1.0.59 changes contract provenance and an internal specifications-schema name;
+public payload shapes and SDK signatures are unchanged. Runtime review covered query serialization,
+validation limits, response decoders, idempotency headers, completion tokens and upload instructions.
+Deployed API compatibility, configured website origins, Turnstile and real storage still require
+end-to-end verification in the client demo. Local and production API base URLs are respectively
+`http://localhost:3000` and `https://api.orimetrics.com`.
 
 Review the public snapshot and generated type diff together. Treat removed fields, required inputs,
 changed enums, nullability and response semantics as compatibility changes requiring SDK review;

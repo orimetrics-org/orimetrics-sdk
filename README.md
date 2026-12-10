@@ -1,99 +1,387 @@
 # Orimetrics SDK
 
-Framework-independent TypeScript SDK for Orimetrics public APIs, under development.
-The intended scope is public vehicle discovery, inquiries, and appraisal information submitted into
-Orimetrics ERP. Appraisals do not calculate a valuation. React helpers will be optional and separate.
+**English** · [Español](README.es.md)
 
-## Development
+Framework-independent TypeScript SDK for building public vehicle websites and integrating with
+Orimetrics public APIs. Use it with React, Vue, Svelte, or plain JavaScript. Types are included.
 
-Install Bun **1.4.4** (also recorded in `.bun-version` and `packageManager`), then:
+- Browse vehicle listings, filters, photos, organization profiles, and dealership branding.
+- Send vehicle inquiries and appraisal requests to Orimetrics ERP.
+- Upload the photos declared in an appraisal request.
+
+The SDK exposes public website operations. It does not provide private ERP access, inventory syncing,
+appraisal valuations, or UI components. Optional React helpers are not available yet.
+
+## Installation
+
+**Pre-release:** this checkout is version `0.0.0` and publishing is disabled with `private: true`.
+Making the repository public does not publish the npm package.
+
+Until the first registry release, build an archive using Bun **1.4.5**:
 
 ```sh
+git clone https://github.com/orimetrics-org/orimetrics-sdk.git
+cd orimetrics-sdk
 bun install --frozen-lockfile
-bun run check:ci
+bun run build
+bun pm pack --ignore-scripts
 ```
 
-Installation configures Husky. The pre-commit hook checks formatting, lint and types without rewriting
-files. Pre-push builds and tests the package. CI runs all checks plus dependency auditing.
-Git hooks require Bun on the shell's PATH. CI uses `HUSKY=0`.
+Then install the generated archive from your website project using either package manager:
 
 ```sh
-bun run dev          # Watch the ESM and declaration build
-bun run fmt          # Apply Oxfmt formatting
-bun run check        # Read-only formatting, Oxlint and TypeScript checks
-bun run test         # Build, then test the actual packed package
-bun run test:watch   # Watch tests; keep bun run dev running for fresh build output
-bun run build        # Browser-targeted ESM and bundled declarations in dist/
-bun run audit        # Dependency vulnerability audit
+bun add /path/to/orimetrics-sdk/orimetrics-sdk-0.0.0.tgz
+# Or:
+npm install /path/to/orimetrics-sdk/orimetrics-sdk-0.0.0.tgz
 ```
 
-Bun is development tooling, not a consumer runtime requirement. The library targets ES2022 and browser
-Web APIs. Source type checking deliberately excludes Bun and Node globals. Tooling/tests use a separate
-TypeScript configuration. tsdown runs under Bun and bundles declarations with Oxc; TypeScript checks
-remain mandatory and separate from emission.
+After a release is published to npm, registry installation will be:
 
-## Current status
+```sh
+bun add @orimetrics/sdk
+# Or:
+npm install @orimetrics/sdk
+```
 
-Client, transport, vehicle browsing, and public organization/dealership profiles and branding URL
-helpers are implemented. The public OpenAPI snapshot and generated transport types are pinned and
-verified in CI. Vehicle inquiries support form configuration and explicit submissions with stable
-idempotency keys. Appraisals support form configuration, submissions and explicit photo upload/completion.
-React helpers remain deferred.
+The package is ESM and targets ES2022 with browser Web APIs such as `fetch`, `AbortController`, and
+`Blob`. Use a compatible browser and an ESM-capable build tool. Bun is needed to develop this
+repository, not to run the SDK in a browser. Import supported APIs from `@orimetrics/sdk`.
+
+## Create a client
 
 ```ts
 import { createOrimetricsClient } from "@orimetrics/sdk";
 
 const client = createOrimetricsClient({
-  baseUrl: "https://your-api.example",
-  organizationSlug: "your-company",
+  baseUrl: "https://api.orimetrics.com",
+  organizationSlug: "your-organization",
+  timeoutMs: 15_000,
 });
 
-const profile = await client.organization.getProfile({ timeoutMs: 5_000 });
-const page = await client.vehicles.list({ brand: ["toyota"], sort: "price_asc" });
-const listing = page.listings[0];
+const page = await client.vehicles.list({ limit: 12 });
+```
 
-if (listing) {
-  const detail = await client.vehicles.get(listing.slug);
+Use `http://localhost:3000` for local development. Supply the API origin, not a `/public/o/...` route.
+Replace example slugs with those configured in Orimetrics; a client belongs to one organization.
+Creating it does not make a request. The examples below reuse this `client` inside an async context.
+
+`timeoutMs` defaults to 15 seconds and can be overridden per request. You can also supply
+`fetch: (request, init) => fetch(request, init)` for a custom transport; forward both arguments.
+The same adapter handles API requests and signed storage uploads.
+
+Public requests omit session cookies. No permanent API key or ERP login belongs in browser code.
+The SDK has no automatic retries, persistent cache, or browser storage.
+
+## Organization and dealerships
+
+```ts
+const profile = await client.organization.getProfile({ limit: 25, offset: 0 });
+const dealership = await client.dealerships.getProfile("dealership-slug");
+
+const companyLogo = client.organization.logoUrl();
+const dealershipLogo = client.dealerships.logoUrl("dealership-slug");
+```
+
+Profiles include public contacts, website configuration, branding, and a paginated `dealerships.items`
+collection. Contact and branding fields can be `null`. Check `branding.logo` before displaying a logo;
+URL helpers build absolute URLs without fetching or confirming that an image exists.
+
+## Browse vehicles
+
+```ts
+const filters = {
+  brand: ["toyota", "mazda"],
+  priceMin: "10000.00",
+  priceMax: "25000.00",
+  limit: 12,
+};
+const inventory = await client.vehicles.list({ ...filters, sort: "price_asc" });
+
+if (inventory.hasMore) {
+  const nextPage = await client.vehicles.list({
+    ...filters,
+    sort: "price_asc",
+    offset: inventory.offset + inventory.limit,
+  });
+}
+
+const listing = await client.vehicles.get("vehicle-listing-slug");
+const cover = listing.photos.find((photo) => photo.isCover) ?? listing.photos[0];
+
+if (cover) {
+  const imageUrl = client.vehicles.photoUrl(listing.slug, cover.slug, "card");
 }
 ```
 
-See [appraisal submissions](docs/appraisal-submissions.md) for vehicle intake and photo recovery.
-See [vehicle inquiries](docs/vehicle-inquiries.md) for consent, form limits and submission retries.
-See [vehicle browsing](docs/vehicle-browsing.md) for filters, pagination, images and branding.
-See [client and transport](docs/transport.md) for configuration, cancellation, errors, credential rules,
-custom fetch adapters and the implemented API. Construction performs no network requests.
+Use `listings`, `total`, `hasMore`, `facets`, and `ranges` from the response to build the inventory UI.
+Facet values come from the server. Filters support search, dealership, city, brand, model, condition,
+fuel type, transmission, vehicle type, availability, price, year, and mileage. Categorical filters
+accept arrays; `availability` accepts `available` and `reserved`. A detail response can also be `sold`.
+Image variants are `thumbnail`, `card`, and `gallery`.
 
-The package is intentionally marked `private: true` until its API and release policy are ready.
-Builds produce `dist/index.js` and `dist/index.d.ts`; package exports expose only the deliberate root
-entry point. Development aliases are bundled away. `sideEffects: false` requires all future modules
-to remain free of import-time side effects.
+Prices remain decimal strings and dates remain strings. Filtering, visibility, and sorting are
+server responsibilities. The SDK does not infer availability or cache listings.
 
-The package test packs and extracts the artifact into a temporary consumer outside this repository,
-checks browser bundling and strict TypeScript consumption without path aliases or Bun types, and
-checks that development files are excluded. It runs locally without publishing or contacting the API.
-The smoke test installs the packed package and runtime dependencies from Bun’s local cache with
-`--offline --ignore-scripts`, then uses the local installed compiler; Linux/macOS `tar` must be available (as in CI).
+To keep filters in the website URL:
 
-## Architecture and generation
+```ts
+import {
+  parseVehicleFilters,
+  serializeVehicleFilters,
+  updateVehicleFilters,
+} from "@orimetrics/sdk";
 
-Read [src/README.md](src/README.md) for module boundaries and [AGENTS.md](AGENTS.md) for agent guidance.
-Repository skills under `.agents/skills/` encode clean-code and personal style conventions, adapted
-from Orimetrics Engine without backend-specific rules.
+const currentFilters = parseVehicleFilters(window.location.search);
+const changedFilters = updateVehicleFilters(currentFilters, { brand: ["toyota"] });
+const query = serializeVehicleFilters(changedFilters);
+const updatedUrl = new URL(window.location.href);
+updatedUrl.search = query;
+window.history.replaceState(null, "", updatedUrl);
 
-The public contract is selected from a verified Engine contract artifact through an explicit allowlist.
-Read [contracts/README.md](contracts/README.md) for provenance, operation scope, generation commands,
-workflow semantics and update review. Normal checks use the committed snapshot without a backend checkout.
-
-```sh
-bun run contracts:check
-bun run contracts:generate
-bun run contracts:update --source ../orimetrics-engine/contracts
+const filteredPage = await client.vehicles.list(changedFilters);
 ```
 
-Read [docs/public-api.md](docs/public-api.md) for the intended SDK interface and error conventions.
-The core SDK comes first; a minimalist demo website will follow the initial implementation steps,
-and optional React helpers come after the core is complete.
+Changing filters resets `offset` to `0`. Use an empty array or `undefined` in the changes to clear a
+filter. Serialization returns a query without `?`. Parse only inventory query parameters; unknown
+keys, invalid values, and repeated scalar parameters throw `TypeError`.
 
-Keep generated transport details internal behind Orimetrics functions. Implement authoritative domain
-rules on the server; share client serialization, cancellation, error handling and submission workflows.
-Add feature subpath exports only when those modules exist.
+## Send a vehicle inquiry
+
+First call `client.inquiries.getForm(listingSlug)`. If `enabled` is false, hide or disable submission.
+For an enabled form, display `privacyNotice.url`, apply `limits`, and configure your Turnstile widget
+with `turnstile.siteKey` and `turnstile.action`. The website renders the widget and obtains its token.
+
+This example prepares **one new inquiry** after the visitor has seen the notice. `visitorAcknowledged`
+is your checkbox state, and `tokenFromWidget` is the current token from that form's Turnstile widget.
+Retain the form configuration that you displayed; do not silently replace its privacy version.
+
+```ts
+import type { InquirySubmission } from "@orimetrics/sdk";
+
+import { validateInquirySubmission } from "@orimetrics/sdk";
+
+const listingSlug = "vehicle-listing-slug";
+const inquiryForm = await client.inquiries.getForm(listingSlug);
+
+// Display the notice and widget before continuing with the visitor's response.
+if (!inquiryForm.enabled || !visitorAcknowledged) {
+  throw new Error("The inquiry form must be enabled and the privacy notice acknowledged.");
+}
+
+const inquiry: InquirySubmission = {
+  customer: {
+    displayName: "María Pérez",
+    contacts: [{ kind: "phone", value: "099 123 4567", countryCode: "EC" }],
+    preferredContactChannel: "whatsapp",
+  },
+  message: "I would like to arrange a visit.",
+  privacyVersion: inquiryForm.privacyNotice.version,
+  privacyAcknowledged: true,
+  turnstileToken: tokenFromWidget,
+};
+
+validateInquirySubmission(inquiry, inquiryForm);
+const inquiryKey = crypto.randomUUID();
+// Keep inquiry, inquiryKey, and listingSlug in application state before sending.
+const inquiryReceipt = await client.inquiries.submit(listingSlug, inquiry, {
+  idempotencyKey: inquiryKey,
+});
+```
+
+The receipt is `{ accepted: true }`. It acknowledges intake, not a vehicle reservation or a message
+sent to the visitor. Supply at least one contact, with at most one phone and one email. Local phone
+numbers require a country code. The server validates and normalizes contact details.
+
+Generate the key **once per logical submission**, outside retry callbacks. A timeout, cancellation
+following dispatch, or network failure can leave the result unknown. For an explicit retry, retain
+the original organization, listing, key, and business payload; only the Turnstile token may be refreshed.
+Do not re-create the key or overwrite the original consent to recover an acknowledgment. Validation
+against a current form is for new submissions; it must not block recovery of a previously attempted one.
+Disable duplicate clicks in the UI.
+
+## Submit a vehicle for appraisal
+
+An appraisal sends vehicle and contact information to a selected dealership. It does not calculate a
+valuation or create an offer. Load `appraisals.getForm(dealershipSlug)` and display its privacy notice,
+limits, and Turnstile widget before preparing the request. Use consent and a token from this appraisal
+form, separately from any inquiry form.
+
+```ts
+import type { AppraisalSubmission } from "@orimetrics/sdk";
+
+import { validateAppraisalSubmission } from "@orimetrics/sdk";
+
+const dealershipSlug = "dealership-slug";
+const appraisalForm = await client.appraisals.getForm(dealershipSlug);
+
+// Continue only after the visitor has reviewed this notice and completed the widget.
+if (
+  !appraisalForm.enabled ||
+  !appraisalForm.privacyNotice.url ||
+  !appraisalForm.privacyNotice.version ||
+  !visitorAcknowledged
+) {
+  throw new Error("The appraisal form must be configured and the privacy notice acknowledged.");
+}
+
+let appraisal: AppraisalSubmission = {
+  customer: {
+    displayName: "María Pérez",
+    contacts: [{ kind: "email", value: "maria@example.com" }],
+  },
+  vehicle: {
+    submittedBrand: "Toyota",
+    submittedModel: "Corolla",
+    modelYear: 2020,
+    submittedCity: "Quito",
+    conditionDescription: "Good condition; inspection pending.",
+    odometerValue: 50000,
+    odometerUnit: "km",
+    expectedPriceUsd: "15000.00",
+  },
+  privacyVersion: appraisalForm.privacyNotice.version,
+  privacyAcknowledged: true,
+  turnstileToken: tokenFromWidget,
+};
+```
+
+`expectedPriceUsd` is the seller's asking price. Unknown optional values can be omitted or `null`.
+An odometer reading needs both `odometerValue` and `odometerUnit` (`km` or `mi`).
+
+### Optional photos, before submitting
+
+If the visitor selects photos, declare them in the **original request**. Check `appraisalForm.photos`
+for availability, supported types, size, and count limits. This example uses one JPEG `selectedFile`
+from your file input; skip it for a submission without photos.
+
+```ts
+import type { AppraisalPhotoInput } from "@orimetrics/sdk";
+
+if (selectedFile.type !== "image/jpeg") {
+  throw new TypeError("Select a JPEG for this example.");
+}
+
+const declaredPhoto: AppraisalPhotoInput = {
+  filename: selectedFile.name,
+  contentType: "image/jpeg",
+  byteSize: selectedFile.size,
+  altText: "Front view",
+};
+appraisal = { ...appraisal, photos: [declaredPhoto] };
+```
+
+Send the prepared appraisal, with or without photo metadata:
+
+```ts
+validateAppraisalSubmission(appraisal, appraisalForm);
+const appraisalKey = crypto.randomUUID();
+// Retain this key, payload, and dealership before sending; reuse them for an uncertain retry.
+const appraisalReceipt = await client.appraisals.submit(dealershipSlug, appraisal, {
+  idempotencyKey: appraisalKey,
+});
+```
+
+The receipt contains `accepted: true`, `reference`, and `photos`. It does not grant access to private
+appraisal status. If you included the JPEG above, upload it using its corresponding receipt entry:
+
+```ts
+const reservedPhoto = appraisalReceipt.photos[0];
+
+if (reservedPhoto?.state === "upload_available") {
+  await client.appraisals.uploadPhoto(reservedPhoto, selectedFile, declaredPhoto);
+  await client.appraisals.completePhoto(dealershipSlug, appraisalReceipt.reference, reservedPhoto);
+}
+```
+
+Keep files, their original metadata, and receipt entries paired in submission order; use photo slugs
+when reconciling later receipts. Uploads send raw `File`/`Blob` bodies, not `FormData`.
+
+Photo states are `upload_available`, `temporarily_unavailable`, `upload_closed`, and
+`completion_accepted`. An accepted appraisal remains accepted if a photo upload fails. Recover photo
+steps independently; do not create another appraisal. Replaying the original submission can recover
+upload instructions but never extends their expiry. Completion acknowledges queueing, not completed
+image processing. Do not log signed URLs, completion tokens, or Turnstile tokens.
+
+## Errors, deadlines, and cancellation
+
+```ts
+import { OrimetricsError } from "@orimetrics/sdk";
+
+const controller = new AbortController();
+
+try {
+  const results = await client.vehicles.list(
+    { limit: 12 },
+    { signal: controller.signal, timeoutMs: 5_000 },
+  );
+} catch (error) {
+  if (error instanceof Error && error.name === "AbortError") {
+    // This request was cancelled by its caller.
+  } else if (error instanceof OrimetricsError) {
+    // Map kind/status/code to a suitable UI message; keep requestId for support.
+    console.error({
+      kind: error.kind,
+      status: error.status,
+      code: error.code,
+      requestId: error.requestId,
+      retryAfterMs: error.retryAfterMs,
+    });
+  } else {
+    throw error;
+  }
+}
+```
+
+Call `controller.abort()` when the view no longer needs the request. Also guard against an older
+request overwriting the result of a newer one. Cancellation does not undo a submitted inquiry or appraisal.
+
+- `http`: an unsuccessful HTTP response; `status`, `code`, `requestId`, and `retryAfterMs` are available
+  when provided. Honor `retryAfterMs`, especially after HTTP 429.
+- `network`: the request could not complete; browser CORS and redirect failures may appear here.
+- `timeout`: the request exceeded its deadline.
+- `protocol`: the response did not match the expected format.
+- Invalid configuration or locally rejected input throws `TypeError`; caller cancellation uses `AbortError`.
+
+## Website integration
+
+Configure the API to allow your website origin through CORS, including `Content-Type`, `Idempotency-Key`,
+and the photo completion `Authorization` header. Expose `X-Request-ID` and `Retry-After` for diagnostics.
+Photo storage must allow the same origin, `PUT`, `Content-Type`, and `If-None-Match`. Turnstile, form
+settings, and photo storage must be configured in the deployment.
+
+The website owns routing, components, consent, loading/error states, duplicate-click prevention, and
+retry controls. Render returned text safely and validate links before displaying them. Verify the
+complete flow against your environment before delivering a client website.
+
+## Development
+
+Use Bun **1.4.5** and the committed lockfile:
+
+```sh
+bun install --frozen-lockfile
+bun run dev          # Watch the library build
+bun run fmt          # Format explicitly
+bun run check:ci     # Audit, formatting, lint, types, contract integrity, build, and tests
+```
+
+Husky checks formatting, lint, and types before commits and builds/tests before pushes. Package tests
+verify an isolated consumer, declarations, and browser bundling. They use mocked services and do not
+contact the live API. Linux/macOS `tar` is required for the package test.
+
+Type checking uses TypeScript 7 (`@typescript/native` alias); contract generation uses the TypeScript 6
+compatibility API (`typescript` alias). Both are development dependencies. Ordinary contract checks
+use the committed snapshot and need no backend checkout. Keep both READMEs synchronized when APIs change.
+
+## Documentation and support
+
+The detailed guides below are currently in English:
+
+- [Client configuration and transport](https://github.com/orimetrics-org/orimetrics-sdk/blob/main/docs/transport.md)
+- [Vehicle browsing and filters](https://github.com/orimetrics-org/orimetrics-sdk/blob/main/docs/vehicle-browsing.md)
+- [Inquiry validation and recovery](https://github.com/orimetrics-org/orimetrics-sdk/blob/main/docs/vehicle-inquiries.md)
+- [Appraisals, photos, and recovery](https://github.com/orimetrics-org/orimetrics-sdk/blob/main/docs/appraisal-submissions.md)
+- [Contract updates and endpoint coverage](https://github.com/orimetrics-org/orimetrics-sdk/blob/main/contracts/README.md)
+- [Source architecture](https://github.com/orimetrics-org/orimetrics-sdk/blob/main/src/README.md)
+
+For bugs, open a [GitHub issue](https://github.com/orimetrics-org/orimetrics-sdk/issues) with the SDK
+version, a minimal reproduction, and a request ID if available. Remove personal data and tokens.

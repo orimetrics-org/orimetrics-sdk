@@ -255,7 +255,7 @@ export interface components {
       whatsappNumber: null | string;
       youtubeUrl: null | string;
     };
-    GetOOrganizationVehiclesVehicleSlugListingResponse200HistoryItemContentSpecifications: {
+    GetOOrganizationVehiclesVehicleSlugListingResponse200PublishedVariant2ContentSpecifications: {
       [key: string]: null | string | number;
     };
     GetOOrganizationWebsiteResponse200Resolved:
@@ -339,7 +339,7 @@ export interface components {
       /** Format: date-time */
       publishedAt: string;
       slug: string;
-      specifications: components["schemas"]["GetOOrganizationVehiclesVehicleSlugListingResponse200HistoryItemContentSpecifications"];
+      specifications: components["schemas"]["GetOOrganizationVehiclesVehicleSlugListingResponse200PublishedVariant2ContentSpecifications"];
       title: string;
     };
     GetPublicOOrganizationVehiclesResponse200ListingsItemDealership: {
