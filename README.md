@@ -364,6 +364,7 @@ bun run fmt          # Format explicitly
 bun run check:ci     # Audit, formatting, lint, types, contract integrity, build, and tests
 ```
 
+Run the full check locally before pushing. GitHub Actions is disabled.
 Husky checks formatting, lint, and types before commits and builds/tests before pushes. Package tests
 verify an isolated consumer, declarations, and browser bundling. They use mocked services and do not
 contact the live API. Linux/macOS `tar` is required for the package test.
