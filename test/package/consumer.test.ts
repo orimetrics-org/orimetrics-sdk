@@ -66,6 +66,7 @@ test("ships only the declared distribution and package documentation", async () 
   const files = await readdir(installedPackage);
 
   expect(files.filter((file) => file !== ".bun-tag").sort()).toEqual([
+    "LICENSE",
     "README.es.md",
     "README.md",
     "dist",
@@ -79,7 +80,7 @@ test("declarations resolve without repository aliases or Bun ambient types", asy
   await writeFile(
     join(consumerDirectory, "consumer.ts"),
     `import type { OrimetricsOptions, OrganizationProfile, VehiclePage, VehicleListing, InquiryForm, InquirySubmission, InquiryReceipt, AppraisalSubmission, AppraisalReceipt, AppraisalForm } from "@orimetrics/sdk";
-import { createOrimetricsClient, OrimetricsError, validateInquirySubmission } from "@orimetrics/sdk";
+import { createHostedClient, createOrimetricsClient, OrimetricsError, validateInquirySubmission } from "@orimetrics/sdk";
 const options: OrimetricsOptions = {
   baseUrl: "https://api.example.test",
   organizationSlug: "example",
@@ -90,6 +91,7 @@ const incomplete: OrimetricsOptions = { baseUrl: "https://api.example.test" };
 // @ts-expect-error a transport must be a fetch-compatible function.
 const invalidFetch: OrimetricsOptions = { ...options, fetch: "invalid" };
 const client = createOrimetricsClient(options);
+const hosted: typeof client = createHostedClient("example-motors");
 const page: Promise<VehiclePage> = client.vehicles.list({ brand: ["toyota"], priceMin: "1.00" }, { timeoutMs: 5000 });
 const listing: Promise<VehicleListing> = client.vehicles.get("listing");
 const image: string = client.vehicles.photoUrl("listing", "photo", "card");
@@ -145,8 +147,9 @@ test("ESM entry bundles for a browser without source aliases", async () => {
 
   await writeFile(
     entry,
-    `import { createOrimetricsClient, OrimetricsError, parseVehicleFilters, serializeVehicleFilters, updateVehicleFilters, validateInquirySubmission } from "@orimetrics/sdk";
+    `import { createHostedClient, createOrimetricsClient, OrimetricsError, parseVehicleFilters, serializeVehicleFilters, updateVehicleFilters, validateInquirySubmission } from "@orimetrics/sdk";
 let calls = 0;
+if (!createHostedClient("example-motors").dealerships.logoUrl("north").startsWith("https://eng.orimetrics.com/public/o/example-motors/")) throw new Error("Hosted client failed");
 const client = createOrimetricsClient({ baseUrl: "https://example.test", organizationSlug: "demo", fetch: async (request, init) => {
   calls++;
   if (init.credentials !== "omit") throw new Error("Credentials leaked");

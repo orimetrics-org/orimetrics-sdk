@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createOrimetricsClient, OrimetricsError } from "@sdk";
+import { createHostedClient, createOrimetricsClient, OrimetricsError } from "@sdk";
 import { createProfile } from "../fixtures/profile";
 
 test("construction is inert, configuration is copied, and instances stay scoped", async () => {
@@ -246,4 +246,24 @@ test("interrupted response bodies are network failures, not JSON protocol failur
     status: undefined,
     requestId: "stream-request",
   });
+});
+
+test("hosted setup needs only the public slug and keeps requests scoped", async () => {
+  const requests: string[] = [];
+
+  const client = createHostedClient("demo", {
+    fetch: async (request, init) => {
+      requests.push(request.url);
+      expect(init.credentials).toBe("omit");
+      expect(init.cache).toBe("no-store");
+
+      return Response.json(createProfile());
+    },
+  });
+
+  expect(requests).toHaveLength(0);
+  await client.organization.getProfile();
+  expect(requests).toEqual(["https://eng.orimetrics.com/public/o/demo/profile"]);
+  expect(() => createHostedClient("https://app.orimetrics.com/o/demo")).toThrow(TypeError);
+  expect(() => createHostedClient("")).toThrow(TypeError);
 });

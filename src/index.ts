@@ -19,7 +19,7 @@ export type {
   PublicWebsite,
 } from "@features/organization/index.organization";
 
-export { createOrimetricsClient } from "@client/create-client";
+export { createHostedClient, createOrimetricsClient } from "@client/create-client";
 export { OrimetricsError } from "@shared/api/error";
 
 export type {
