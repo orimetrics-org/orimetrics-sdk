@@ -52,21 +52,14 @@ desde `@orimetrics/sdk`.
 ## Crear un cliente
 
 ```ts
-import { createOrimetricsClient } from "@orimetrics/sdk";
+import { createHostedClient } from "@orimetrics/sdk";
 
-const client = createOrimetricsClient({
-  baseUrl: "https://api.orimetrics.com",
-  organizationSlug: "your-organization",
-  timeoutMs: 15_000,
-});
-
+const client = createHostedClient("example-motors");
 const page = await client.vehicles.list({ limit: 12 });
 ```
 
-Usa `http://localhost:3000` para desarrollo local. Proporciona el origen de la API, no una ruta
-`/public/o/...`. Sustituye los slugs de ejemplo por los configurados en Orimetrics; cada cliente
-pertenece a una organización. Crearlo no realiza solicitudes. Los siguientes ejemplos reutilizan
-este `client` dentro de un contexto asíncrono.
+Sustituye `example-motors` por el identificador público de tu organización. No uses contraseñas ni claves. El cliente usa `https://eng.orimetrics.com` y solo hace solicitudes cuando llamas a una operación. Para una API local usa
+`createOrimetricsClient({ baseUrl: "http://localhost:3000", organizationSlug: "example-motors" })`.
 
 `timeoutMs` tiene un valor predeterminado de 15 segundos y puede ajustarse por solicitud. También puedes
 proporcionar `fetch: (request, init) => fetch(request, init)` para personalizar el transporte; reenvía

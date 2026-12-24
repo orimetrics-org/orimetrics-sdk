@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Framework-independent browser SDK for Orimetrics public APIs.",
+  "license": "MIT",
   "files": [
     "dist",
     "README.md",

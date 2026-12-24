@@ -50,20 +50,14 @@ repository, not to run the SDK in a browser. Import supported APIs from `@orimet
 ## Create a client
 
 ```ts
-import { createOrimetricsClient } from "@orimetrics/sdk";
+import { createHostedClient } from "@orimetrics/sdk";
 
-const client = createOrimetricsClient({
-  baseUrl: "https://api.orimetrics.com",
-  organizationSlug: "your-organization",
-  timeoutMs: 15_000,
-});
-
+const client = createHostedClient("example-motors");
 const page = await client.vehicles.list({ limit: 12 });
 ```
 
-Use `http://localhost:3000` for local development. Supply the API origin, not a `/public/o/...` route.
-Replace example slugs with those configured in Orimetrics; a client belongs to one organization.
-Creating it does not make a request. The examples below reuse this `client` inside an async context.
+Replace `example-motors` with your public organization slug. No password or key is needed. The client uses `https://eng.orimetrics.com` and makes no requests until you call an operation. For a local API use
+`createOrimetricsClient({ baseUrl: "http://localhost:3000", organizationSlug: "example-motors" })`.
 
 `timeoutMs` defaults to 15 seconds and can be overridden per request. You can also supply
 `fetch: (request, init) => fetch(request, init)` for a custom transport; forward both arguments.

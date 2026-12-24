@@ -32,3 +32,14 @@ export const createOrimetricsClient = (options: OrimetricsOptions): OrimetricsCl
     appraisals: createAppraisalsApi(transport, config),
   });
 };
+
+/** Connect a public dealership site using the slug shown in organization settings. */
+export const createHostedClient = (
+  organizationSlug: string,
+  options: Pick<OrimetricsOptions, "timeoutMs" | "fetch"> = {},
+): OrimetricsClient =>
+  createOrimetricsClient({
+    ...options,
+    baseUrl: "https://eng.orimetrics.com",
+    organizationSlug,
+  });
